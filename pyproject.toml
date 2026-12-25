@@ -1,0 +1,31 @@
+[project]
+name = "gmc800-mcp"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["mcp>=1.26,<2", "pyserial>=3.5,<4"]
+
+[dependency-groups]
+dev = [
+    "lapsed>=3.4.0",
+    "mypy>=2.5.0",
+    "privata>=0.11.1",
+    "pytest",
+    "ruff",
+    "types-pyserial>=3.5.0.20261223",
+]
+
+[tool.mypy]
+strict = true
+disallow_any_explicit = true
+disallow_any_unimported = true
+
+[tool.ruff.lint]
+extend-select = ["D"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.deadcode]
+exclude = [".venv", ".mypy_cache", ".pytest_cache", ".ruff_cache"]
+# pytest and unittest.mock consume these attributes dynamically.
+ignore-names = ["pytestmark", "side_effect"]
