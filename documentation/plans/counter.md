@@ -8,7 +8,14 @@ Use a separate serial connection per call so another application can use the
 port between requests. Check the identity first. A silent read can be retried
 once. A repeated menu press could confirm an unintended change.
 
-Check all six tools with an in-memory MCP client and simulated USB. Verify
+Check all eight tools with an in-memory MCP client and simulated USB. Verify
 structured read results separately on Re2.01 with smoke.py. Before adding a
 direct setting change, establish the exact command, confirm it on the device
 and verify that the original setting can be restored.
+
+## Display mode
+
+For “show me the dosimeter”, read the counter before sending a key, including
+after a person changes screens. Stop on the target without another press.
+Check each transition and abort on unexpected feedback. Never send menu
+confirmation or change units to identify a tab.

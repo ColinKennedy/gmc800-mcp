@@ -50,8 +50,18 @@ async def client() -> AsyncIterator[ClientSession]:
 async def test_tool_access(client: ClientSession, serial_factory: MagicMock) -> None:
     """Discovery advertises which tools change the device without opening USB."""
     tools = (await client.list_tools()).tools
-    reads = {"get_device_info", "get_live_reading", "get_settings", "sample_radiation"}
-    assert {tool.name for tool in tools} == reads | {"press_button", "sync_clock"}
+    reads = {
+        "get_display_mode",
+        "get_device_info",
+        "get_live_reading",
+        "get_settings",
+        "sample_radiation",
+    }
+    assert {tool.name for tool in tools} == reads | {
+        "press_button",
+        "sync_clock",
+        "show_dosimeter",
+    }
     for tool in tools:
         assert tool.annotations is not None
         assert tool.annotations.readOnlyHint is (tool.name in reads)
@@ -162,3 +172,81 @@ async def test_clock_missing_acknowledgement(
     assert live.structuredContent is not None
     assert live.structuredContent["cpm"] == 25
     assert live.structuredContent["cps"] == 0
+
+
+def _display_frame(code: int) -> bytes:
+    """Build a powered-on configuration frame with one mode byte."""
+    return bytes(26) + bytes((code,)) + bytes(485)
+
+
+async def test_read_display(client: ClientSession, port: MagicMock) -> None:
+    """Return fresh mode codes, including unrecognized firmware values."""
+    port.read.side_effect = (_VERSION, _display_frame(1), _VERSION, _display_frame(255))
+    for expected in ("graphic", "unknown"):
+        result = await client.call_tool("get_display_mode")
+        assert result.structuredContent is not None
+        assert result.structuredContent["inferred_mode"] == expected
+    assert port.write.call_args_list == [call(b"<GETVER>>"), call(b"<GETCFG>>")] * 2
+
+
+@pytest.mark.parametrize("start", (0, 1, 2, 3, 4))
+async def test_dosimeter(client: ClientSession, port: MagicMock, start: int) -> None:
+    """Read after every key and leave an already selected dosimeter alone."""
+    steps = {0: (1, 2), 1: (2,), 2: (), 3: (4, 0, 1, 2), 4: (0, 1, 2)}[start]
+    port.read.side_effect = (
+        _VERSION,
+        _display_frame(start),
+        *(part for code in steps for part in (b"\xaa", _display_frame(code))),
+    )
+    result = await client.call_tool("show_dosimeter")
+    assert result.structuredContent == {
+        "inferred_mode": "dosimeter",
+        "mode_code": 2,
+        "screen_verified": False,
+        "presses": len(steps),
+    }
+    assert port.write.call_args_list == [call(b"<GETVER>>"), call(b"<GETCFG>>")] + [
+        call(b"<KEY0>>"),
+        call(b"<GETCFG>>"),
+    ] * len(steps)
+
+
+@pytest.mark.parametrize(
+    "frames,keys",
+    (
+        ((_display_frame(255),), 0),
+        ((bytes((1,)) + bytes(511),), 0),
+        ((_display_frame(0), b""), 1),
+        ((_display_frame(0), b"\xaa", *(_display_frame(0),) * 3), 1),
+        ((_display_frame(0), b"\xaa", _display_frame(3)), 1),
+        ((_display_frame(0), b"\xaa", bytes(27)), 1),
+    ),
+)
+async def test_stop_navigation(
+    client: ClientSession, port: MagicMock, frames: tuple[bytes, ...], keys: int
+) -> None:
+    """Never retry an unconfirmed press or navigate through an unknown state."""
+    port.read.side_effect = (_VERSION, *frames)
+    result = await client.call_tool("show_dosimeter")
+    assert result.isError
+    assert port.read.call_count == len(frames) + 1
+    assert port.write.call_args_list.count(call(b"<KEY0>>")) == keys
+
+
+async def test_delayed_display(client: ClientSession, port: MagicMock) -> None:
+    """An acknowledged key can take two configuration reads to become visible."""
+    port.read.side_effect = (
+        _VERSION,
+        _display_frame(4),
+        b"\xaa",
+        _display_frame(4),
+        _display_frame(0),
+        b"\xaa",
+        _display_frame(1),
+        b"\xaa",
+        _display_frame(2),
+    )
+    result = await client.call_tool("show_dosimeter")
+    assert not result.isError
+    assert port.write.call_args_list.count(call(b"<KEY0>>")) == 3
+    assert port.write.call_args_list.count(call(b"<GETCFG>>")) == 5

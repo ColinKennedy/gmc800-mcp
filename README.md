@@ -10,6 +10,14 @@ A firmware mismatch stops the operation before any settings command.
 ## Tools
 
 - get_device_info returns port, firmware and the counter's local date and time.
+- get_display_mode reads the selected tab from GETCFG byte 26 on each call.
+  The inferred names for codes 0 through 4 are dose_rate, graphic, dosimeter,
+  history and menu. Other codes return unknown. This cannot identify a popup,
+  submenu, or the actual pixels on the screen.
+- show_dosimeter reads the mode and sends up to four short Back/Mode presses
+  to reach code 2. It does nothing at code 2. Each step requires an acknowledgement
+  and the expected mode. If it stops, check the display before trying again.
+  Do not use while editing settings. Back can leave a menu or remove a digit.
 - get_live_reading returns host time and successive CPM and CPS readings.
 - sample_radiation(samples=10) takes 2 to 30 samples about a second apart.
   The summary describes overlapping CPM readings. It cannot count individual pulses.
@@ -21,14 +29,13 @@ A firmware mismatch stops the operation before any settings command.
 - sync_clock writes local computer time once and checks the clock. Future
   log timestamps can change. Check the device if the acknowledgement fails.
 - press_button(button) sends one back, down, up or menu key. Watch the screen
-  before and after each call. Menu can confirm destructive operations. No screen
-  feedback is available. Use the physical controls if the display does not respond.
+  before and after each call. Menu can confirm destructive operations. Use get_display_mode for an inferred tab. Use the physical controls if the display does not respond.
 
 ## Checks and limitations
 
-Run `uv run mypy --strict .` to check all Python files, `uv run ruff check .` for linting, and `uv run pytest` for simulated hardware and `uv run smoke.py` for the four
-read tools through MCP with the counter attached. Clock and key writes have
-only been tested in simulation. No raw commands or flash writes are exposed.
+Run `uv run mypy --strict .` to check all Python files, `uv run ruff check .` for linting, and `uv run pytest` for simulated hardware and `uv run smoke.py` for the five
+read tools through MCP with the counter attached. Display cycling was tested
+on Re2.01. The other keys and clock writes were tested in simulation. No raw commands or flash writes are exposed.
 
 On Re2.01 consecutive commands needed spacing. GETCFG took about one second
 for 512 bytes. GETVOLT was silent. SETVOICEVOLUME with a binary 14 produced

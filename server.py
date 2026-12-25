@@ -14,11 +14,13 @@ from counter import FIRMWARE, Counter, connect
 __all__ = (
     "Button",
     "get_device_info",
+    "get_display_mode",
     "get_live_reading",
     "get_settings",
     "mcp",
     "press_button",
     "sample_radiation",
+    "show_dosimeter",
     "sync_clock",
 )
 
@@ -103,6 +105,62 @@ def get_settings() -> dict[str, int]:
         return counter.settings()
 
 
+_DISPLAY_MODES = ("dose_rate", "graphic", "dosimeter", "history", "menu")
+
+
+def _display(counter: Counter) -> int:
+    """Read IdleDisplayMode only on the firmware checked by connect."""
+    data = counter.query(b"GETCFG", 512)
+    if data[0] != 0:
+        raise RuntimeError("The counter reports power off. Check its display.")
+    return data[26]
+
+
+def _describe(code: int) -> dict[str, object]:
+    """Distinguish a reported mode code from visual confirmation."""
+    name = _DISPLAY_MODES[code] if code < len(_DISPLAY_MODES) else "unknown"
+    return {"mode_code": code, "inferred_mode": name, "screen_verified": False}
+
+
+def get_display_mode() -> dict[str, object]:
+    """Read the inferred display tab. USB cannot show overlays or menu depth."""
+    with connect() as counter:
+        return _describe(_display(counter))
+
+
+def _advance_display(counter: Counter, current: int) -> int:
+    """Retry stale mode reads, never the key itself."""
+    counter.send(b"KEY0")
+    if counter.port.read(1) != b"\xaa":
+        raise RuntimeError(
+            "Display key unconfirmed. Read get_display_mode before retrying."
+        )
+    expected = (current + 1) % len(_DISPLAY_MODES)
+    for _ in range(3):
+        time.sleep(0.65)
+        observed = _display(counter)
+        if observed == expected:
+            return observed
+        if observed != current:
+            break
+    raise RuntimeError(
+        f"Stopped at display code {observed}, expected {expected}. Check the screen."
+    )
+
+
+def show_dosimeter() -> dict[str, object]:
+    """Cycle to inferred Dosimeter mode, checking each step. Stop if feedback differs."""
+    target = _DISPLAY_MODES.index("dosimeter")
+    with connect() as counter:
+        code = _display(counter)
+        if code >= len(_DISPLAY_MODES):
+            raise RuntimeError(f"Unknown display code {code}. No key sent.")
+        presses = (target - code) % len(_DISPLAY_MODES)
+        for _ in range(presses):
+            code = _advance_display(counter, code)
+        return {**_describe(code), "presses": presses}
+
+
 def sync_clock() -> dict[str, str]:
     """Set the counter to the computer's local time and verify. Changes future log timestamps."""
     with connect() as counter:
@@ -139,6 +197,8 @@ mcp.add_tool(get_device_info, annotations=_READ)
 mcp.add_tool(get_live_reading, annotations=_READ)
 mcp.add_tool(sample_radiation, annotations=_READ)
 mcp.add_tool(get_settings, annotations=_READ)
+mcp.add_tool(get_display_mode, annotations=_READ)
+mcp.add_tool(show_dosimeter, annotations=_WRITE)
 mcp.add_tool(sync_clock, annotations=_WRITE)
 mcp.add_tool(press_button, annotations=_WRITE)
 
