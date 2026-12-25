@@ -17,15 +17,14 @@ firmware experiments and unsupported settings.
 
 ## Inferring the selected display
 
-GQ support lists IdleDisplayMode at offset 26 in GETCFG. On Re2.01 three
-KEY0 frames each returned AA and changed only that byte, from 4 to 0 to 1
-to 2. The mode names follow the order on page 13 of the user manual. These
-are inferred labels. The LCD, overlays, and menu depth remain unobserved.
-Check for the next code after each acknowledged press instead of assuming
-that a command succeeded. Abort on an unknown code or an unexpected change.
+The server reads IdleDisplayMode at offset 26 in GETCFG. The five page names
+follow the order on page 13 of the user manual. The page enumeration supplies
+the MCP choices. USB cannot verify the LCD, overlays or menu depth.
 
-One acknowledged press from 4 initially returned 4, then a later read gave 0.
-The server polls the previous value up to three times without repeating the
-press. A different unexpected value stops navigation immediately. In a live
-MCP run from 0, two acknowledged presses reached 2 and a separate read
-returned 2. The transitions from 2 to 3 and 3 to 4 have only simulated coverage.
+Each show_page call starts from a fresh read. For example, a request for
+dosimeter from dose_rate sends two short KEY0 presses through graphic.
+An already selected page requires no press. Navigation wraps from menu
+to dose_rate. Each key requires an AA acknowledgement. The mode can lag
+behind that acknowledgement, so the server reads it up to three times
+without repeating the press. Unknown codes and unexpected transitions
+stop navigation immediately.

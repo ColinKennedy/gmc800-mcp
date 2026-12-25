@@ -15,7 +15,8 @@ and verify that the original setting can be restored.
 
 ## Display mode
 
-For “show me the dosimeter”, read the counter before sending a key, including
-after a person changes screens. Stop on the target without another press.
-Check each transition and abort on unexpected feedback. Never send menu
-confirmation or change units to identify a tab.
+Use one show_page tool for all five pages. Test all 25 starting and target
+combinations, including an already selected page. Read the counter before
+sending a key, including after a person changes screens. Check each transition
+and abort on unexpected feedback. Never send menu confirmation or change
+units to identify a page.

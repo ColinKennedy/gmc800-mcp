@@ -60,7 +60,7 @@ async def test_tool_access(client: ClientSession, serial_factory: MagicMock) -> 
     assert {tool.name for tool in tools} == reads | {
         "press_button",
         "sync_clock",
-        "show_dosimeter",
+        "show_page",
     }
     for tool in tools:
         assert tool.annotations is not None
@@ -78,6 +78,8 @@ async def test_tool_access(client: ClientSession, serial_factory: MagicMock) -> 
         ("sample_radiation", {"samples": 31}),
         ("press_button", {"button": "reset"}),
         ("press_button", {}),
+        ("show_page", {}),
+        ("show_page", {"page": "reset"}),
     ),
 )
 async def test_invalid_input(
@@ -190,18 +192,26 @@ async def test_read_display(client: ClientSession, port: MagicMock) -> None:
 
 
 @pytest.mark.parametrize("start", (0, 1, 2, 3, 4))
-async def test_dosimeter(client: ClientSession, port: MagicMock, start: int) -> None:
-    """Read after every key and leave an already selected dosimeter alone."""
-    steps = {0: (1, 2), 1: (2,), 2: (), 3: (4, 0, 1, 2), 4: (0, 1, 2)}[start]
+@pytest.mark.parametrize(
+    "target,page",
+    ((0, "dose_rate"), (1, "graphic"), (2, "dosimeter"), (3, "history"), (4, "menu")),
+)
+async def test_show_page(
+    client: ClientSession, port: MagicMock, start: int, target: int, page: str
+) -> None:
+    """Visit every target from every start, including wraparound and no-op calls."""
+    cycle = (0, 1, 2, 3, 4)
+    remaining = cycle[start:] + cycle[:start]
+    steps = remaining[1 : remaining.index(target) + 1]
     port.read.side_effect = (
         _VERSION,
         _display_frame(start),
         *(part for code in steps for part in (b"\xaa", _display_frame(code))),
     )
-    result = await client.call_tool("show_dosimeter")
+    result = await client.call_tool("show_page", {"page": page})
     assert result.structuredContent == {
-        "inferred_mode": "dosimeter",
-        "mode_code": 2,
+        "inferred_mode": page,
+        "mode_code": target,
         "screen_verified": False,
         "presses": len(steps),
     }
@@ -227,7 +237,7 @@ async def test_stop_navigation(
 ) -> None:
     """Never retry an unconfirmed press or navigate through an unknown state."""
     port.read.side_effect = (_VERSION, *frames)
-    result = await client.call_tool("show_dosimeter")
+    result = await client.call_tool("show_page", {"page": "dosimeter"})
     assert result.isError
     assert port.read.call_count == len(frames) + 1
     assert port.write.call_args_list.count(call(b"<KEY0>>")) == keys
@@ -246,7 +256,7 @@ async def test_delayed_display(client: ClientSession, port: MagicMock) -> None:
         b"\xaa",
         _display_frame(2),
     )
-    result = await client.call_tool("show_dosimeter")
+    result = await client.call_tool("show_page", {"page": "dosimeter"})
     assert not result.isError
     assert port.write.call_args_list.count(call(b"<KEY0>>")) == 3
     assert port.write.call_args_list.count(call(b"<GETCFG>>")) == 5

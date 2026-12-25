@@ -14,8 +14,10 @@ A firmware mismatch stops the operation before any settings command.
   The inferred names for codes 0 through 4 are dose_rate, graphic, dosimeter,
   history and menu. Other codes return unknown. This cannot identify a popup,
   submenu, or the actual pixels on the screen.
-- show_dosimeter reads the mode and sends up to four short Back/Mode presses
-  to reach code 2. It does nothing at code 2. Each step requires an acknowledgement
+- `show_page(page="dosimeter")` selects a display page. The required `page`
+  accepts `dose_rate`, `graphic`, `dosimeter`, `history`, or `menu`. The tool
+  reads the current mode and sends up to four Back/Mode presses. It sends
+  no key if the requested page is already selected. Each step requires an acknowledgement
   and the expected mode. If it stops, check the display before trying again.
   Do not use while editing settings. Back can leave a menu or remove a digit.
 - get_live_reading returns host time and successive CPM and CPS readings.

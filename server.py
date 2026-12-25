@@ -2,6 +2,7 @@
 
 import time
 from datetime import datetime
+from enum import StrEnum
 from statistics import mean
 from typing import Annotated, Literal, NamedTuple
 
@@ -20,7 +21,7 @@ __all__ = (
     "mcp",
     "press_button",
     "sample_radiation",
-    "show_dosimeter",
+    "show_page",
     "sync_clock",
 )
 
@@ -105,7 +106,23 @@ def get_settings() -> dict[str, int]:
         return counter.settings()
 
 
-_DISPLAY_MODES = ("dose_rate", "graphic", "dosimeter", "history", "menu")
+class _Page(StrEnum):
+    """Display pages selectable through MCP on Re2.01."""
+
+    DOSE_RATE = "dose_rate"
+    GRAPHIC = "graphic"
+    DOSIMETER = "dosimeter"
+    HISTORY = "history"
+    MENU = "menu"
+
+
+_DISPLAY_MODES = (
+    _Page.DOSE_RATE,
+    _Page.GRAPHIC,
+    _Page.DOSIMETER,
+    _Page.HISTORY,
+    _Page.MENU,
+)
 
 
 def _display(counter: Counter) -> int:
@@ -148,9 +165,9 @@ def _advance_display(counter: Counter, current: int) -> int:
     )
 
 
-def show_dosimeter() -> dict[str, object]:
-    """Cycle to inferred Dosimeter mode, checking each step. Stop if feedback differs."""
-    target = _DISPLAY_MODES.index("dosimeter")
+def show_page(page: _Page) -> dict[str, object]:
+    """Cycle to the requested display page. Avoid while editing settings. Page names are inferred."""
+    target = _DISPLAY_MODES.index(page)
     with connect() as counter:
         code = _display(counter)
         if code >= len(_DISPLAY_MODES):
@@ -198,7 +215,7 @@ mcp.add_tool(get_live_reading, annotations=_READ)
 mcp.add_tool(sample_radiation, annotations=_READ)
 mcp.add_tool(get_settings, annotations=_READ)
 mcp.add_tool(get_display_mode, annotations=_READ)
-mcp.add_tool(show_dosimeter, annotations=_WRITE)
+mcp.add_tool(show_page, annotations=_WRITE)
 mcp.add_tool(sync_clock, annotations=_WRITE)
 mcp.add_tool(press_button, annotations=_WRITE)
 
