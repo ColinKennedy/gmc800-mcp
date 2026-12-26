@@ -14,11 +14,15 @@ A firmware mismatch stops the operation before any settings command.
   The inferred names for codes 0 through 4 are dose_rate, graphic, dosimeter,
   history and menu. Other codes return unknown. This cannot identify a popup,
   submenu, or the actual pixels on the screen.
-- `show_page(page="dosimeter")` selects a display page. The required `page`
-  accepts `dose_rate`, `graphic`, `dosimeter`, `history`, or `menu`. The tool
-  reads the current mode and sends up to four Back/Mode presses. It sends
-  no key if the requested page is already selected. Each step requires an acknowledgement
-  and the expected mode. If it stops, check the display before trying again.
+- `show_page` accepts exactly one argument. Choose a name such as
+  `show_page(page="dosimeter")`, an absolute zero-based index such as
+  `show_page(index=2)`, or a signed integer offset such as `show_page(2)`
+  for two forward and `show_page(-2)` for two back. MCP clients send
+  `{"page": -2}` for the latter. The absolute index range is 0 through 4
+  in the order above. Offsets wrap around five pages. Zero and multiples
+  of five send no key. The counter cycles forward, so moving two back
+  takes three presses. Each press requires acknowledgement and mode readback.
+  If navigation stops, check the display before retrying a relative move.
   Do not use while editing settings. Back can leave a menu or remove a digit.
 - get_live_reading returns host time and successive CPM and CPS readings.
 - sample_radiation(samples=10) takes 2 to 30 samples about a second apart.

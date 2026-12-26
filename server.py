@@ -8,7 +8,7 @@ from typing import Annotated, Literal, NamedTuple
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
-from pydantic import Field
+from pydantic import Field, StrictInt
 
 from counter import FIRMWARE, Counter, connect
 
@@ -165,14 +165,32 @@ def _advance_display(counter: Counter, current: int) -> int:
     )
 
 
-def show_page(page: _Page) -> dict[str, object]:
-    """Cycle to the requested display page. Avoid while editing settings. Page names are inferred."""
-    target = _DISPLAY_MODES.index(page)
+def show_page(
+    page: _Page | StrictInt | None = None,
+    *,
+    index: Annotated[int, Field(strict=True, ge=0, le=4)] | None = None,
+) -> dict[str, object]:
+    """Pass exactly one of page (name or signed offset) or index (absolute 0 to 4).
+
+    page=2 moves forward two, page=-2 moves back two. Both wrap by cycling forward.
+    Avoid while editing settings. Names are inferred.
+    """
+    if page is None and index is None:
+        raise ValueError("Supply a page name, signed offset, or absolute index.")
+    if page is not None and index is not None:
+        raise ValueError("Supply either page or index, exactly one.")
     with connect() as counter:
         code = _display(counter)
         if code >= len(_DISPLAY_MODES):
             raise RuntimeError(f"Unknown display code {code}. No key sent.")
-        presses = (target - code) % len(_DISPLAY_MODES)
+        if index is not None:
+            offset = index - code
+        elif isinstance(page, int):
+            offset = page
+        else:
+            assert page is not None
+            offset = _DISPLAY_MODES.index(page) - code
+        presses = offset % len(_DISPLAY_MODES)
         for _ in range(presses):
             code = _advance_display(counter, code)
         return {**_describe(code), "presses": presses}

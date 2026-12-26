@@ -16,7 +16,9 @@ and verify that the original setting can be restored.
 ## Display mode
 
 Use one show_page tool for all five pages. Test all 25 starting and target
-combinations, including an already selected page. Read the counter before
+combinations, including an already selected page. Cover positive and negative
+offsets, wraparound, whole cycles, and conflicting arguments. Verify offsets
+and absolute indices with a separate device read after each call. Read the counter before
 sending a key, including after a person changes screens. Check each transition
 and abort on unexpected feedback. Never send menu confirmation or change
 units to identify a page.

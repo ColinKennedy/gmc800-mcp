@@ -79,6 +79,14 @@ async def test_tool_access(client: ClientSession, serial_factory: MagicMock) -> 
         ("press_button", {"button": "reset"}),
         ("press_button", {}),
         ("show_page", {}),
+        ("show_page", {"index": 5}),
+        ("show_page", {"index": -1}),
+        ("show_page", {"index": True}),
+        ("show_page", {"page": 0, "index": 0}),
+        ("show_page", {"page": "+2"}),
+        ("show_page", {"page": False}),
+        ("show_page", {"page": 1.5}),
+        ("show_page", {"page": "+"}),
         ("show_page", {"page": "reset"}),
     ),
 )
@@ -260,3 +268,47 @@ async def test_delayed_display(client: ClientSession, port: MagicMock) -> None:
     assert not result.isError
     assert port.write.call_args_list.count(call(b"<KEY0>>")) == 3
     assert port.write.call_args_list.count(call(b"<GETCFG>>")) == 5
+
+
+@pytest.mark.parametrize(
+    "arguments,start,steps",
+    (
+        ({"index": 0}, 4, (0,)),
+        ({"index": 1}, 1, ()),
+        ({"index": 2}, 1, (2,)),
+        ({"index": 3}, 2, (3,)),
+        ({"index": 4}, 3, (4,)),
+        ({"page": -2}, 2, (3, 4, 0)),
+        ({"page": -2}, 0, (1, 2, 3)),
+        ({"page": -1}, 1, (2, 3, 4, 0)),
+        ({"page": -5}, 4, ()),
+        ({"page": -7}, 1, (2, 3, 4)),
+        ({"page": 0}, 4, ()),
+        ({"page": 2}, 4, (0, 1)),
+        ({"page": 5}, 2, ()),
+        ({"page": 2}, 1, (2, 3)),
+        ({"page": 7}, 0, (1, 2)),
+    ),
+)
+async def test_numeric_page(
+    client: ClientSession,
+    port: MagicMock,
+    arguments: dict[str, int],
+    start: int,
+    steps: tuple[int, ...],
+) -> None:
+    """Resolve each offset from USB and check every press including wraparound."""
+    port.read.side_effect = (
+        _VERSION,
+        _display_frame(start),
+        *(item for mode in steps for item in (b"\xaa", _display_frame(mode))),
+    )
+    result = await client.call_tool("show_page", arguments)
+    assert not result.isError, result.content
+    assert result.structuredContent is not None
+    assert result.structuredContent["mode_code"] == (steps[-1] if steps else start)
+    assert result.structuredContent["presses"] == len(steps)
+    assert port.write.call_args_list == [call(b"<GETVER>>"), call(b"<GETCFG>>")] + [
+        call(b"<KEY0>>"),
+        call(b"<GETCFG>>"),
+    ] * len(steps)
