@@ -21,6 +21,7 @@ async def _main() -> None:
             "get_device_info",
             "get_live_reading",
             "get_settings",
+            "get_display_mode",
             "sample_radiation",
         ]:
             result = await client.call_tool(

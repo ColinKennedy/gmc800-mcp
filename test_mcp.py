@@ -50,8 +50,18 @@ async def client() -> AsyncIterator[ClientSession]:
 async def test_tool_access(client: ClientSession, serial_factory: MagicMock) -> None:
     """Discovery advertises which tools change the device without opening USB."""
     tools = (await client.list_tools()).tools
-    reads = {"get_device_info", "get_live_reading", "get_settings", "sample_radiation"}
-    assert {tool.name for tool in tools} == reads | {"press_button", "sync_clock"}
+    reads = {
+        "get_display_mode",
+        "get_device_info",
+        "get_live_reading",
+        "get_settings",
+        "sample_radiation",
+    }
+    assert {tool.name for tool in tools} == reads | {
+        "press_button",
+        "sync_clock",
+        "show_page",
+    }
     for tool in tools:
         assert tool.annotations is not None
         assert tool.annotations.readOnlyHint is (tool.name in reads)
@@ -68,6 +78,16 @@ async def test_tool_access(client: ClientSession, serial_factory: MagicMock) -> 
         ("sample_radiation", {"samples": 31}),
         ("press_button", {"button": "reset"}),
         ("press_button", {}),
+        ("show_page", {}),
+        ("show_page", {"index": 5}),
+        ("show_page", {"index": -1}),
+        ("show_page", {"index": True}),
+        ("show_page", {"page": 0, "index": 0}),
+        ("show_page", {"page": "+2"}),
+        ("show_page", {"page": False}),
+        ("show_page", {"page": 1.5}),
+        ("show_page", {"page": "+"}),
+        ("show_page", {"page": "reset"}),
     ),
 )
 async def test_invalid_input(
@@ -162,3 +182,133 @@ async def test_clock_missing_acknowledgement(
     assert live.structuredContent is not None
     assert live.structuredContent["cpm"] == 25
     assert live.structuredContent["cps"] == 0
+
+
+def _display_frame(code: int) -> bytes:
+    """Build a powered-on configuration frame with one mode byte."""
+    return bytes(26) + bytes((code,)) + bytes(485)
+
+
+async def test_read_display(client: ClientSession, port: MagicMock) -> None:
+    """Return fresh mode codes, including unrecognized firmware values."""
+    port.read.side_effect = (_VERSION, _display_frame(1), _VERSION, _display_frame(255))
+    for expected in ("graphic", "unknown"):
+        result = await client.call_tool("get_display_mode")
+        assert result.structuredContent is not None
+        assert result.structuredContent["inferred_mode"] == expected
+    assert port.write.call_args_list == [call(b"<GETVER>>"), call(b"<GETCFG>>")] * 2
+
+
+@pytest.mark.parametrize("start", (0, 1, 2, 3, 4))
+@pytest.mark.parametrize(
+    "target,page",
+    ((0, "dose_rate"), (1, "graphic"), (2, "dosimeter"), (3, "history"), (4, "menu")),
+)
+async def test_show_page(
+    client: ClientSession, port: MagicMock, start: int, target: int, page: str
+) -> None:
+    """Visit every target from every start, including wraparound and no-op calls."""
+    cycle = (0, 1, 2, 3, 4)
+    remaining = cycle[start:] + cycle[:start]
+    steps = remaining[1 : remaining.index(target) + 1]
+    port.read.side_effect = (
+        _VERSION,
+        _display_frame(start),
+        *(part for code in steps for part in (b"\xaa", _display_frame(code))),
+    )
+    result = await client.call_tool("show_page", {"page": page})
+    assert result.structuredContent == {
+        "inferred_mode": page,
+        "mode_code": target,
+        "screen_verified": False,
+        "presses": len(steps),
+    }
+    assert port.write.call_args_list == [call(b"<GETVER>>"), call(b"<GETCFG>>")] + [
+        call(b"<KEY0>>"),
+        call(b"<GETCFG>>"),
+    ] * len(steps)
+
+
+@pytest.mark.parametrize(
+    "frames,keys",
+    (
+        ((_display_frame(255),), 0),
+        ((bytes((1,)) + bytes(511),), 0),
+        ((_display_frame(0), b""), 1),
+        ((_display_frame(0), b"\xaa", *(_display_frame(0),) * 3), 1),
+        ((_display_frame(0), b"\xaa", _display_frame(3)), 1),
+        ((_display_frame(0), b"\xaa", bytes(27)), 1),
+    ),
+)
+async def test_stop_navigation(
+    client: ClientSession, port: MagicMock, frames: tuple[bytes, ...], keys: int
+) -> None:
+    """Never retry an unconfirmed press or navigate through an unknown state."""
+    port.read.side_effect = (_VERSION, *frames)
+    result = await client.call_tool("show_page", {"page": "dosimeter"})
+    assert result.isError
+    assert port.read.call_count == len(frames) + 1
+    assert port.write.call_args_list.count(call(b"<KEY0>>")) == keys
+
+
+async def test_delayed_display(client: ClientSession, port: MagicMock) -> None:
+    """An acknowledged key can take two configuration reads to become visible."""
+    port.read.side_effect = (
+        _VERSION,
+        _display_frame(4),
+        b"\xaa",
+        _display_frame(4),
+        _display_frame(0),
+        b"\xaa",
+        _display_frame(1),
+        b"\xaa",
+        _display_frame(2),
+    )
+    result = await client.call_tool("show_page", {"page": "dosimeter"})
+    assert not result.isError
+    assert port.write.call_args_list.count(call(b"<KEY0>>")) == 3
+    assert port.write.call_args_list.count(call(b"<GETCFG>>")) == 5
+
+
+@pytest.mark.parametrize(
+    "arguments,start,steps",
+    (
+        ({"index": 0}, 4, (0,)),
+        ({"index": 1}, 1, ()),
+        ({"index": 2}, 1, (2,)),
+        ({"index": 3}, 2, (3,)),
+        ({"index": 4}, 3, (4,)),
+        ({"page": -2}, 2, (3, 4, 0)),
+        ({"page": -2}, 0, (1, 2, 3)),
+        ({"page": -1}, 1, (2, 3, 4, 0)),
+        ({"page": -5}, 4, ()),
+        ({"page": -7}, 1, (2, 3, 4)),
+        ({"page": 0}, 4, ()),
+        ({"page": 2}, 4, (0, 1)),
+        ({"page": 5}, 2, ()),
+        ({"page": 2}, 1, (2, 3)),
+        ({"page": 7}, 0, (1, 2)),
+    ),
+)
+async def test_numeric_page(
+    client: ClientSession,
+    port: MagicMock,
+    arguments: dict[str, int],
+    start: int,
+    steps: tuple[int, ...],
+) -> None:
+    """Resolve each offset from USB and check every press including wraparound."""
+    port.read.side_effect = (
+        _VERSION,
+        _display_frame(start),
+        *(item for mode in steps for item in (b"\xaa", _display_frame(mode))),
+    )
+    result = await client.call_tool("show_page", arguments)
+    assert not result.isError, result.content
+    assert result.structuredContent is not None
+    assert result.structuredContent["mode_code"] == (steps[-1] if steps else start)
+    assert result.structuredContent["presses"] == len(steps)
+    assert port.write.call_args_list == [call(b"<GETVER>>"), call(b"<GETCFG>>")] + [
+        call(b"<KEY0>>"),
+        call(b"<GETCFG>>"),
+    ] * len(steps)
