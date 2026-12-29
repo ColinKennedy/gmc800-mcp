@@ -34,6 +34,8 @@ jobs:
       - run: uv run --locked mypy --strict .
       - run: uv run --locked deadcode .
       - run: uv run --locked privata .
+      # A later step: it is skipped if deadcode or privata fails.
+      - run: uv run --locked colint .
       - run: uv run --locked wanna-split .
       - run: uv run --locked make-space check .
       - name: Check public signatures

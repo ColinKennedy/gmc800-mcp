@@ -228,6 +228,17 @@ wheels = [
 ]
 
 [[package]]
+name = "colint"
+version = "0.22.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/91/96/251c0d2e4030fe6e09d6d8acd767fb49c465594da71fcd7edeb61c33f60d/colint-0.22.0.tar.gz", hash = "sha256:29c85a0d52250bd284686a1a57a3d2a9e8ecdeaea8f79746972a92b54732598e", size = 107748, upload-time = "2026-12-29T01:28:19.037Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c7/1b/aa501dff5a0aefb5fbe827b66af7e61e674ff736ab5b77cd3a3c22cae5a8/colint-0.22.0-py3-none-macosx_11_0_arm64.whl", hash = "sha256:9427c399629f10bc70cc28dad956059ab583c920ed4a5ae21d90375a5b5feac5", size = 1373813, upload-time = "2026-12-29T01:28:15.075Z" },
+    { url = "https://files.pythonhosted.org/packages/ab/a9/759cd4bb430db54f561fe2f114004f32c3dfea112722d7e15f377d0bec7f/colint-0.22.0-py3-none-manylinux_2_34_x86_64.whl", hash = "sha256:718b73c987850d7ae2d0ca3408fb4b2b1cd6d3e382125e5bc7d0c3d7f22d0568", size = 1529860, upload-time = "2026-12-29T01:28:16.633Z" },
+    { url = "https://files.pythonhosted.org/packages/bf/f1/6cbb3bec96a5e5468df7981c81de9b24a6b9a830b9f0beba9d176c887d8f/colint-0.22.0-py3-none-win_amd64.whl", hash = "sha256:7f1cdc59e7a192731ca649112b3beaaeb88b491097ca08809be4c014450316a2", size = 1401453, upload-time = "2026-12-29T01:28:17.829Z" },
+]
+
+[[package]]
 name = "colorama"
 version = "0.4.6"
 source = { registry = "https://pypi.org/simple" }
@@ -319,6 +330,7 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "colint" },
     { name = "lapsed" },
     { name = "make-space" },
     { name = "mypy" },
@@ -338,6 +350,7 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "colint", specifier = "~=0.22.0" },
     { name = "lapsed", specifier = ">=3.4.0" },
     { name = "make-space", specifier = ">=0.1.0" },
     { name = "mypy", specifier = ">=2.5.0" },

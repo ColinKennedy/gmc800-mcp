@@ -6,6 +6,7 @@ dependencies = ["mcp>=1.26,<2", "pyserial>=3.5,<4"]
 
 [dependency-groups]
 dev = [
+    "colint~=0.22.0",
     "lapsed>=3.4.0",
     "make-space>=0.1.0",
     "mypy>=2.5.0",
@@ -32,3 +33,6 @@ convention = "google"
 exclude = [".venv", ".mypy_cache", ".pytest_cache", ".ruff_cache"]
 # pytest and unittest.mock consume these attributes dynamically.
 ignore-names = ["pytestmark", "side_effect"]
+
+[tool.colint]
+strict = true
