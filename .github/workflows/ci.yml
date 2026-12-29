@@ -35,6 +35,7 @@ jobs:
       - run: uv run --locked deadcode .
       - run: uv run --locked privata .
       - run: uv run --locked wanna-split .
+      - run: uv run --locked make-space check .
       - name: Check public signatures
         if: github.event_name == 'pull_request'
         env:

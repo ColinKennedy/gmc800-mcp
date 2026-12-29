@@ -29,17 +29,21 @@ class Counter:
         for _ in range(2):
             self.send(command)
             data = self.port.read(size)
+
             if data:
                 break
+
         if len(data) != size:
             raise RuntimeError(
                 f"{command!r} returned {len(data)} of {size} bytes. Check USB and retry."
             )
+
         return data
 
     def settings(self) -> dict[str, int]:
         """Decode selected Re2.01 fields using the PyGMC 0.16 GMC-800 layout."""
         data = self.query(b"GETCFG", 512)
+
         return {
             "voice_volume": data[122],
             "click_sound": data[121],
@@ -58,11 +62,14 @@ class Counter:
 def connect() -> Iterator[Counter]:
     """Check identity before any other command and release the port on exit."""
     name = os.getenv("GMC800_PORT", "COM3")
+
     with _lock, serial.Serial(name, 115200, timeout=2.5, write_timeout=1) as port:
         counter = Counter(port)
         version = counter.query(b"GETVER", 13)
+
         if version != FIRMWARE:
             raise RuntimeError(
                 f"Expected {FIRMWARE!r} on {name}, received {version!r}. Check GMC800_PORT and firmware."
             )
+
         yield counter
