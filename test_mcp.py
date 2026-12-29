@@ -29,6 +29,7 @@ def serial_factory(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     monkeypatch.setattr("counter.serial.Serial", factory)
     monkeypatch.setattr("counter.time.sleep", lambda seconds: None)
     monkeypatch.setenv("GMC800_PORT", "COM42")
+
     return factory
 
 
@@ -37,6 +38,7 @@ def port(serial_factory: MagicMock) -> MagicMock:
     """Supply the mock returned when the serial context opens."""
     connection = MagicMock(port="COM42")
     serial_factory.return_value.__enter__.return_value = connection
+
     return connection
 
 
@@ -62,12 +64,15 @@ async def test_tool_access(client: ClientSession, serial_factory: MagicMock) -> 
         "sync_clock",
         "show_page",
     }
+
     for tool in tools:
         assert tool.annotations is not None
         assert tool.annotations.readOnlyHint is (tool.name in reads)
+
         if tool.name not in reads:
             assert tool.annotations.destructiveHint is True
             assert tool.annotations.idempotentHint is False
+
     serial_factory.assert_not_called()
 
 
@@ -192,10 +197,12 @@ def _display_frame(code: int) -> bytes:
 async def test_read_display(client: ClientSession, port: MagicMock) -> None:
     """Return fresh mode codes, including unrecognized firmware values."""
     port.read.side_effect = (_VERSION, _display_frame(1), _VERSION, _display_frame(255))
+
     for expected in ("graphic", "unknown"):
         result = await client.call_tool("get_display_mode")
         assert result.structuredContent is not None
         assert result.structuredContent["inferred_mode"] == expected
+
     assert port.write.call_args_list == [call(b"<GETVER>>"), call(b"<GETCFG>>")] * 2
 
 

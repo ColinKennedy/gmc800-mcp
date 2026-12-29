@@ -45,11 +45,20 @@ _READ = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
 _WRITE = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False)
 
 
-def _device_time(counter: Counter) -> datetime:
-    """The clock has a two-digit year and a trailing acknowledgement."""
+def _clock_frame(counter: Counter) -> bytes:
+    """Query the seven-byte clock response, which must end in an acknowledgement."""
     data = counter.query(b"GETDATETIME", 7)
+
     if data[-1] != 0xAA:
         raise RuntimeError("Invalid clock response")
+
+    return data
+
+
+def _device_time(counter: Counter) -> datetime:
+    """Decode the device clock, which keeps a two-digit year."""
+    data = _clock_frame(counter)
+
     return datetime(2000 + data[0], *data[1:6])
 
 
@@ -67,6 +76,7 @@ def _reading(counter: Counter) -> _Reading:
     """Read consecutive registers. CPM and CPS describe different windows."""
     cpm = int.from_bytes(counter.query(b"GETCPM", 4), "big")
     cps = int.from_bytes(counter.query(b"GETCPS", 4), "big")
+
     return _Reading(
         timestamp=datetime.now().astimezone().isoformat(timespec="milliseconds"),
         cpm=cpm,
@@ -85,13 +95,17 @@ def sample_radiation(
 ) -> dict[str, object]:
     """Poll approximately once per second and summarize the reported CPM values. Holds the port until done."""
     rows = []
+
     with connect() as counter:
         for _ in range(samples):
             start = time.monotonic()
             rows.append(_reading(counter))
+
             if len(rows) < samples:
                 time.sleep(max(0, 1 - (time.monotonic() - start)))
+
     values = [row.cpm for row in rows]
+
     return {
         "readings": tuple(row.as_dict() for row in rows),
         "min_cpm": min(values),
@@ -125,17 +139,25 @@ _DISPLAY_MODES = (
 )
 
 
-def _display(counter: Counter) -> int:
-    """Read IdleDisplayMode only on the firmware checked by connect."""
+def _powered_config(counter: Counter) -> bytes:
+    """Read the configuration block, rejecting a counter that reports power off."""
     data = counter.query(b"GETCFG", 512)
+
     if data[0] != 0:
         raise RuntimeError("The counter reports power off. Check its display.")
-    return data[26]
+
+    return data
+
+
+def _display(counter: Counter) -> int:
+    """Read IdleDisplayMode only on the firmware checked by connect."""
+    return _powered_config(counter)[26]
 
 
 def _describe(code: int) -> dict[str, object]:
     """Distinguish a reported mode code from visual confirmation."""
     name = _DISPLAY_MODES[code] if code < len(_DISPLAY_MODES) else "unknown"
+
     return {"mode_code": code, "inferred_mode": name, "screen_verified": False}
 
 
@@ -148,18 +170,24 @@ def get_display_mode() -> dict[str, object]:
 def _advance_display(counter: Counter, current: int) -> int:
     """Retry stale mode reads, never the key itself."""
     counter.send(b"KEY0")
+
     if counter.port.read(1) != b"\xaa":
         raise RuntimeError(
             "Display key unconfirmed. Read get_display_mode before retrying."
         )
+
     expected = (current + 1) % len(_DISPLAY_MODES)
+
     for _ in range(3):
         time.sleep(0.65)
         observed = _display(counter)
+
         if observed == expected:
             return observed
+
         if observed != current:
             break
+
     raise RuntimeError(
         f"Stopped at display code {observed}, expected {expected}. Check the screen."
     )
@@ -177,12 +205,16 @@ def show_page(
     """
     if page is None and index is None:
         raise ValueError("Supply a page name, signed offset, or absolute index.")
+
     if page is not None and index is not None:
         raise ValueError("Supply either page or index, exactly one.")
+
     with connect() as counter:
         code = _display(counter)
+
         if code >= len(_DISPLAY_MODES):
             raise RuntimeError(f"Unknown display code {code}. No key sent.")
+
         if index is not None:
             offset = index - code
         elif isinstance(page, int):
@@ -190,9 +222,12 @@ def show_page(
         else:
             assert page is not None
             offset = _DISPLAY_MODES.index(page) - code
+
         presses = offset % len(_DISPLAY_MODES)
+
         for _ in range(presses):
             code = _advance_display(counter, code)
+
         return {**_describe(code), "presses": presses}
 
 
@@ -201,30 +236,38 @@ def sync_clock() -> dict[str, str]:
     with connect() as counter:
         previous = _device_time(counter)
         now = datetime.now().replace(microsecond=0)
+
         if not 2000 <= now.year <= 2099:
             raise ValueError("Clock requires a year from 2000 to 2099")
+
         counter.send(
             b"SETDATETIME"
             + bytes(
                 [now.year - 2000, now.month, now.day, now.hour, now.minute, now.second]
             )
         )
+
         if counter.port.read(1) != b"\xaa":
             raise RuntimeError(
                 "Clock change unconfirmed. Check get_device_info before retrying."
             )
+
         actual = _device_time(counter)
+
         if abs((actual - datetime.now()).total_seconds()) > 2:
             raise RuntimeError(f"Clock verification failed. Counter reports {actual}")
+
         return {"previous": previous.isoformat(), "device_time": actual.isoformat()}
 
 
 def press_button(button: Button) -> dict[str, str | bool]:
     """Send one short press only when requested. Have the user check the screen first. Menu can confirm changes, including alarms or reset. Never automate sequences."""
     keys = {"back": b"KEY0", "down": b"KEY1", "up": b"KEY2", "menu": b"KEY3"}
+
     with connect() as counter:
         counter.send(keys[button])
         counter.port.flush()
+
     return {"sent": button, "screen_verified": False}
 
 

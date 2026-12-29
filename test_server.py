@@ -17,6 +17,7 @@ def port(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     monkeypatch.setattr("counter.time.sleep", lambda seconds: None)
     connection = MagicMock()
     serial.return_value.__enter__.return_value = connection
+
     return connection
 
 
@@ -35,6 +36,7 @@ def test_live(port: MagicMock) -> None:
 def test_partial(port: MagicMock) -> None:
     """Reject a truncated measurement."""
     port.read.side_effect = [counter.FIRMWARE, b"\x00"]
+
     with pytest.raises(RuntimeError, match="1 of 4"):
         server.get_live_reading()
 
@@ -42,8 +44,10 @@ def test_partial(port: MagicMock) -> None:
 def test_wrong_device(port: MagicMock) -> None:
     """Stop before sending a key to another device."""
     port.read.return_value = b"GMC-500Re2.01"
+
     with pytest.raises(RuntimeError, match="GMC800_PORT"):
         server.press_button("menu")
+
     port.write.assert_called_once_with(b"<GETVER>>")
 
 

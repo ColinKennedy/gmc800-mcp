@@ -7,11 +7,14 @@ dependencies = ["mcp>=1.26,<2", "pyserial>=3.5,<4"]
 [dependency-groups]
 dev = [
     "lapsed>=3.4.0",
+    "make-space>=0.1.0",
     "mypy>=2.5.0",
     "privatable~=0.16.1",
     "pytest",
     "ruff",
+    "tach-signatures>=0.2.0",
     "types-pyserial>=3.5.0.20261223",
+    "wanna-split~=0.1.2",
 ]
 
 [tool.mypy]

@@ -14,9 +14,11 @@ async def _main() -> None:
         command=sys.executable,
         args=[str(Path(__file__).with_name("server.py").resolve())],
     )
+
     async with stdio_client(config) as streams, ClientSession(*streams) as client:
         await client.initialize()
         print([t.name for t in (await client.list_tools()).tools])
+
         for name in [
             "get_device_info",
             "get_live_reading",
@@ -27,8 +29,10 @@ async def _main() -> None:
             result = await client.call_tool(
                 name, {"samples": 3} if name == "sample_radiation" else {}
             )
+
             if result.isError or not result.structuredContent:
                 raise RuntimeError(result.content)
+
             print(name, result.structuredContent)
 
 
