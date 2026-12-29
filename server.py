@@ -45,11 +45,17 @@ _READ = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
 _WRITE = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False)
 
 
-def _device_time(counter: Counter) -> datetime:
-    """The clock has a two-digit year and a trailing acknowledgement."""
+def _clock_frame(counter: Counter) -> bytes:
+    """Query the seven-byte clock response, which must end in an acknowledgement."""
     data = counter.query(b"GETDATETIME", 7)
     if data[-1] != 0xAA:
         raise RuntimeError("Invalid clock response")
+    return data
+
+
+def _device_time(counter: Counter) -> datetime:
+    """Decode the device clock, which keeps a two-digit year."""
+    data = _clock_frame(counter)
     return datetime(2000 + data[0], *data[1:6])
 
 
@@ -125,12 +131,17 @@ _DISPLAY_MODES = (
 )
 
 
-def _display(counter: Counter) -> int:
-    """Read IdleDisplayMode only on the firmware checked by connect."""
+def _powered_config(counter: Counter) -> bytes:
+    """Read the configuration block, rejecting a counter that reports power off."""
     data = counter.query(b"GETCFG", 512)
     if data[0] != 0:
         raise RuntimeError("The counter reports power off. Check its display.")
-    return data[26]
+    return data
+
+
+def _display(counter: Counter) -> int:
+    """Read IdleDisplayMode only on the firmware checked by connect."""
+    return _powered_config(counter)[26]
 
 
 def _describe(code: int) -> dict[str, object]:

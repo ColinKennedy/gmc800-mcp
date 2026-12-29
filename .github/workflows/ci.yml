@@ -34,6 +34,7 @@ jobs:
       - run: uv run --locked mypy --strict .
       - run: uv run --locked deadcode .
       - run: uv run --locked privata .
+      - run: uv run --locked wanna-split .
       - name: Check public signatures
         if: github.event_name == 'pull_request'
         env:

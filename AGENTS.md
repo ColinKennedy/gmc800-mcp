@@ -4,7 +4,7 @@ Whenever writing a new feature, look at documentation/ first. Follow its
 AGENTS.md files and keep the feature plan and design current.
 
 Run `uv run deadcode .`, `uv run privata .`, `uv run mypy --strict .`,
-`uv run ruff check .` and `uv run pytest`. The public API is listed in
+`uv run ruff check .`, `uv run wanna-split .` and `uv run pytest`. The public API is listed in
 `tach.toml`; check it with
 `uv run tach-signatures git --base origin/main --mode enforce --bump minor`.
 Keep unit tests offline. Only run

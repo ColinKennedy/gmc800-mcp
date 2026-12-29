@@ -13,6 +13,7 @@ dev = [
     "ruff",
     "tach-signatures>=0.2.0",
     "types-pyserial>=3.5.0.20261223",
+    "wanna-split~=0.1.2",
 ]
 
 [tool.mypy]
