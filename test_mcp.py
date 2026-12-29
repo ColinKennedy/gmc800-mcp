@@ -114,12 +114,12 @@ async def test_device_info(
     port.read.side_effect = (_VERSION, _CLOCK)
     result = await client.call_tool("get_device_info")
     assert not result.isError
-    assert result.structuredContent == {
+    assert {
         "version": "GMC-800Re2.01",
         "device_time": "2026-12-25T13:30:20",
         "port": "COM42",
-    }
-    assert serial_factory.call_args.args[0] == "COM42"
+    } == result.structuredContent
+    assert "COM42" == serial_factory.call_args.args[0]
 
 
 async def test_sample_statistics(client: ClientSession, port: MagicMock) -> None:
@@ -131,7 +131,7 @@ async def test_sample_statistics(client: ClientSession, port: MagicMock) -> None
     assert data is not None
     assert (data["min_cpm"], data["mean_cpm"], data["max_cpm"]) == (18, 19.5, 21)
     rows = data["readings"]
-    assert tuple((row["cpm"], row["cps"]) for row in rows) == ((21, 1), (18, 0))
+    assert ((21, 1), (18, 0)) == tuple((row["cpm"], row["cps"]) for row in rows)
     assert all(datetime.fromisoformat(row["timestamp"]).tzinfo for row in rows)
 
 
@@ -141,7 +141,7 @@ async def test_settings(client: ClientSession, port: MagicMock) -> None:
     result = await client.call_tool("get_settings")
     assert not result.isError
     assert result.structuredContent is not None
-    assert result.structuredContent["voice_volume"] == 14
+    assert 14 == result.structuredContent["voice_volume"]
 
 
 async def test_button(client: ClientSession, port: MagicMock) -> None:
@@ -149,8 +149,8 @@ async def test_button(client: ClientSession, port: MagicMock) -> None:
     port.read.return_value = _VERSION
     result = await client.call_tool("press_button", {"button": "down"})
     assert not result.isError
-    assert result.structuredContent == {"sent": "down", "screen_verified": False}
-    assert port.write.call_args_list == [call(b"<GETVER>>"), call(b"<KEY1>>")]
+    assert {"sent": "down", "screen_verified": False} == result.structuredContent
+    assert [call(b"<GETVER>>"), call(b"<KEY1>>")] == port.write.call_args_list
 
 
 async def test_clock_missing_acknowledgement(
@@ -171,22 +171,19 @@ async def test_clock_missing_acknowledgement(
         isinstance(item, TextContent) and "unconfirmed" in item.text
         for item in failed.content
     )
-    assert (
-        len(
-            [
-                frame
-                for frame in port.write.call_args_list
-                if frame.args[0].startswith(b"<SETDATETIME")
-            ]
-        )
-        == 1
+    assert 1 == len(
+        [
+            frame
+            for frame in port.write.call_args_list
+            if frame.args[0].startswith(b"<SETDATETIME")
+        ]
     )
     serial_factory.return_value.__exit__.assert_called_once()
     live = await client.call_tool("get_live_reading")
     assert not live.isError
     assert live.structuredContent is not None
-    assert live.structuredContent["cpm"] == 25
-    assert live.structuredContent["cps"] == 0
+    assert 25 == live.structuredContent["cpm"]
+    assert 0 == live.structuredContent["cps"]
 
 
 def _display_frame(code: int) -> bytes:
@@ -224,12 +221,12 @@ async def test_show_page(
         *(part for code in steps for part in (b"\xaa", _display_frame(code))),
     )
     result = await client.call_tool("show_page", {"page": page})
-    assert result.structuredContent == {
+    assert {
         "inferred_mode": page,
         "mode_code": target,
         "screen_verified": False,
         "presses": len(steps),
-    }
+    } == result.structuredContent
     assert port.write.call_args_list == [call(b"<GETVER>>"), call(b"<GETCFG>>")] + [
         call(b"<KEY0>>"),
         call(b"<GETCFG>>"),
@@ -273,8 +270,8 @@ async def test_delayed_display(client: ClientSession, port: MagicMock) -> None:
     )
     result = await client.call_tool("show_page", {"page": "dosimeter"})
     assert not result.isError
-    assert port.write.call_args_list.count(call(b"<KEY0>>")) == 3
-    assert port.write.call_args_list.count(call(b"<GETCFG>>")) == 5
+    assert 3 == port.write.call_args_list.count(call(b"<KEY0>>"))
+    assert 5 == port.write.call_args_list.count(call(b"<GETCFG>>"))
 
 
 @pytest.mark.parametrize(

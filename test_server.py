@@ -24,13 +24,13 @@ def port(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
 def test_live(port: MagicMock) -> None:
     """Retry a silent query and decode four-byte counts."""
     port.read.side_effect = [counter.FIRMWARE, b"", bytes.fromhex("00000102"), bytes(4)]
-    assert server.get_live_reading()["cpm"] == 258
-    assert port.write.call_args_list == [
+    assert 258 == server.get_live_reading()["cpm"]
+    assert [
         call(b"<GETVER>>"),
         call(b"<GETCPM>>"),
         call(b"<GETCPM>>"),
         call(b"<GETCPS>>"),
-    ]
+    ] == port.write.call_args_list
 
 
 def test_partial(port: MagicMock) -> None:
@@ -55,11 +55,11 @@ def test_wrong_device(port: MagicMock) -> None:
 def test_button(port: MagicMock, index: int, key: server.Button) -> None:
     """Map each short press to one frame."""
     port.read.return_value = counter.FIRMWARE
-    assert server.press_button(key) == {"sent": key, "screen_verified": False}
-    assert port.write.call_args_list == [
+    assert {"sent": key, "screen_verified": False} == server.press_button(key)
+    assert [
         call(b"<GETVER>>"),
         call(f"<KEY{index}>>".encode()),
-    ]
+    ] == port.write.call_args_list
 
 
 def test_clock(port: MagicMock, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -74,7 +74,7 @@ def test_clock(port: MagicMock, monkeypatch: pytest.MonkeyPatch) -> None:
         b"\xaa",
         stamp + b"\xaa",
     ]
-    assert server.sync_clock()["device_time"] == "2026-12-25T13:30:20"
+    assert "2026-12-25T13:30:20" == server.sync_clock()["device_time"]
     assert port.write.call_args_list[2] == call(b"<SETDATETIME" + stamp + b">>")
 
 
@@ -85,5 +85,5 @@ def test_settings(port: MagicMock) -> None:
     cfg[125:129] = (300).to_bytes(4, "big")
     port.read.side_effect = [counter.FIRMWARE, bytes(cfg)]
     result = server.get_settings()
-    assert result["voice_volume"] == 14
-    assert result["alarm_cpm"] == 300
+    assert 14 == result["voice_volume"]
+    assert 300 == result["alarm_cpm"]

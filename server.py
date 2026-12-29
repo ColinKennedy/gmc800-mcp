@@ -26,6 +26,9 @@ __all__ = (
 )
 
 Button = Literal["back", "down", "up", "menu"]
+mcp = FastMCP("GMC-800")
+_READ = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
+_WRITE = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False)
 
 
 class _Reading(NamedTuple):
@@ -40,9 +43,25 @@ class _Reading(NamedTuple):
         return {"timestamp": self.timestamp, "cpm": self.cpm, "cps": self.cps}
 
 
-mcp = FastMCP("GMC-800")
-_READ = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
-_WRITE = ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False)
+class _Page(StrEnum):
+    """Display pages selectable through MCP on Re2.01, in cycling order."""
+
+    DOSE_RATE = "dose_rate"
+    GRAPHIC = "graphic"
+    DOSIMETER = "dosimeter"
+    HISTORY = "history"
+    MENU = "menu"
+
+
+def _display_modes() -> tuple[_Page, ...]:
+    """List the pages at the positions of their mode codes."""
+    return (
+        _Page.DOSE_RATE,
+        _Page.GRAPHIC,
+        _Page.DOSIMETER,
+        _Page.HISTORY,
+        _Page.MENU,
+    )
 
 
 def _clock_frame(counter: Counter) -> bytes:
@@ -62,6 +81,7 @@ def _device_time(counter: Counter) -> datetime:
     return datetime(2000 + data[0], *data[1:6])
 
 
+@mcp.tool(annotations=_READ)
 def get_device_info() -> dict[str, str | None]:
     """Verify the connected counter and read its local clock."""
     with connect() as counter:
@@ -84,12 +104,14 @@ def _reading(counter: Counter) -> _Reading:
     )
 
 
+@mcp.tool(annotations=_READ)
 def get_live_reading() -> dict[str, object]:
     """Read current counts per minute and counts per second with host time."""
     with connect() as counter:
         return _reading(counter).as_dict()
 
 
+@mcp.tool(annotations=_READ)
 def sample_radiation(
     samples: Annotated[int, Field(ge=2, le=30)] = 10,
 ) -> dict[str, object]:
@@ -114,29 +136,11 @@ def sample_radiation(
     }
 
 
+@mcp.tool(annotations=_READ)
 def get_settings() -> dict[str, int]:
     """Read inferred GMC-800 settings. Check alarms on the physical display. Save modes 0-3 mean off, second, minute, hour."""
     with connect() as counter:
         return counter.settings()
-
-
-class _Page(StrEnum):
-    """Display pages selectable through MCP on Re2.01."""
-
-    DOSE_RATE = "dose_rate"
-    GRAPHIC = "graphic"
-    DOSIMETER = "dosimeter"
-    HISTORY = "history"
-    MENU = "menu"
-
-
-_DISPLAY_MODES = (
-    _Page.DOSE_RATE,
-    _Page.GRAPHIC,
-    _Page.DOSIMETER,
-    _Page.HISTORY,
-    _Page.MENU,
-)
 
 
 def _powered_config(counter: Counter) -> bytes:
@@ -156,11 +160,12 @@ def _display(counter: Counter) -> int:
 
 def _describe(code: int) -> dict[str, object]:
     """Distinguish a reported mode code from visual confirmation."""
-    name = _DISPLAY_MODES[code] if code < len(_DISPLAY_MODES) else "unknown"
+    name = _display_modes()[code] if code < len(_display_modes()) else "unknown"
 
     return {"mode_code": code, "inferred_mode": name, "screen_verified": False}
 
 
+@mcp.tool(annotations=_READ)
 def get_display_mode() -> dict[str, object]:
     """Read the inferred display tab. USB cannot show overlays or menu depth."""
     with connect() as counter:
@@ -176,7 +181,7 @@ def _advance_display(counter: Counter, current: int) -> int:
             "Display key unconfirmed. Read get_display_mode before retrying."
         )
 
-    expected = (current + 1) % len(_DISPLAY_MODES)
+    expected = (current + 1) % len(_display_modes())
 
     for _ in range(3):
         time.sleep(0.65)
@@ -193,6 +198,22 @@ def _advance_display(counter: Counter, current: int) -> int:
     )
 
 
+def _page_offset(page: _Page | int | None, index: int | None, code: int) -> int:
+    """Measure the forward or backward move from the current mode code."""
+    # Zero is a valid index and offset, so truthiness cannot replace these checks.
+    if index is not None:  # colint: ignore[API-006]
+        return index - code
+
+    if isinstance(page, int):
+        return page
+
+    if page is None:  # colint: ignore[API-006]
+        raise ValueError("Supply a page name, signed offset, or absolute index.")
+
+    return _display_modes().index(page) - code
+
+
+@mcp.tool(annotations=_WRITE)
 def show_page(
     page: _Page | StrictInt | None = None,
     *,
@@ -203,27 +224,20 @@ def show_page(
     page=2 moves forward two, page=-2 moves back two. Both wrap by cycling forward.
     Avoid while editing settings. Names are inferred.
     """
-    if page is None and index is None:
+    # Zero is a valid index and offset, so truthiness cannot replace these checks.
+    if page is None and index is None:  # colint: ignore[API-006]
         raise ValueError("Supply a page name, signed offset, or absolute index.")
 
-    if page is not None and index is not None:
+    if page is not None and index is not None:  # colint: ignore[API-006]
         raise ValueError("Supply either page or index, exactly one.")
 
     with connect() as counter:
         code = _display(counter)
 
-        if code >= len(_DISPLAY_MODES):
+        if code >= len(_display_modes()):
             raise RuntimeError(f"Unknown display code {code}. No key sent.")
 
-        if index is not None:
-            offset = index - code
-        elif isinstance(page, int):
-            offset = page
-        else:
-            assert page is not None
-            offset = _DISPLAY_MODES.index(page) - code
-
-        presses = offset % len(_DISPLAY_MODES)
+        presses = _page_offset(page, index, code) % len(_display_modes())
 
         for _ in range(presses):
             code = _advance_display(counter, code)
@@ -231,6 +245,7 @@ def show_page(
         return {**_describe(code), "presses": presses}
 
 
+@mcp.tool(annotations=_WRITE)
 def sync_clock() -> dict[str, str]:
     """Set the counter to the computer's local time and verify. Changes future log timestamps."""
     with connect() as counter:
@@ -260,6 +275,7 @@ def sync_clock() -> dict[str, str]:
         return {"previous": previous.isoformat(), "device_time": actual.isoformat()}
 
 
+@mcp.tool(annotations=_WRITE)
 def press_button(button: Button) -> dict[str, str | bool]:
     """Send one short press only when requested. Have the user check the screen first. Menu can confirm changes, including alarms or reset. Never automate sequences."""
     keys = {"back": b"KEY0", "down": b"KEY1", "up": b"KEY2", "menu": b"KEY3"}
@@ -270,15 +286,6 @@ def press_button(button: Button) -> dict[str, str | bool]:
 
     return {"sent": button, "screen_verified": False}
 
-
-mcp.add_tool(get_device_info, annotations=_READ)
-mcp.add_tool(get_live_reading, annotations=_READ)
-mcp.add_tool(sample_radiation, annotations=_READ)
-mcp.add_tool(get_settings, annotations=_READ)
-mcp.add_tool(get_display_mode, annotations=_READ)
-mcp.add_tool(show_page, annotations=_WRITE)
-mcp.add_tool(sync_clock, annotations=_WRITE)
-mcp.add_tool(press_button, annotations=_WRITE)
 
 if __name__ == "__main__":
     mcp.run()
