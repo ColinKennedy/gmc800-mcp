@@ -320,6 +320,7 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "lapsed" },
+    { name = "make-space" },
     { name = "mypy" },
     { name = "privatable" },
     { name = "pytest" },
@@ -338,6 +339,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "lapsed", specifier = ">=3.4.0" },
+    { name = "make-space", specifier = ">=0.1.0" },
     { name = "mypy", specifier = ">=2.5.0" },
     { name = "privatable", specifier = "~=0.16.1" },
     { name = "pytest" },
@@ -570,6 +572,19 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/5c/80/03b4173a8022c2182f03fc2d89daa6e27e63de1ab86c9d972b74e2bf2196/librt-0.17.0-cp315-cp315t-win32.whl", hash = "sha256:d7ba54178e46264de221455ca84e26680debc5ccdb3d11cf8fc64b83e0a91854", size = 114883, upload-time = "2026-11-19T14:10:46.091Z" },
     { url = "https://files.pythonhosted.org/packages/c4/d7/f563218dc47a38f06e3504ae7f67cab188d484848cec50a363a527050a17/librt-0.17.0-cp315-cp315t-win_amd64.whl", hash = "sha256:9c67ede964192c970426aa09d6a7ccfb6a5e41b75462309d93547c6a11e15b10", size = 140448, upload-time = "2026-11-19T14:10:47.136Z" },
     { url = "https://files.pythonhosted.org/packages/7b/75/c3d79629d6894242ffbb70b34d48006f6a5c25127958748aba71d19ce6fa/librt-0.17.0-cp315-cp315t-win_arm64.whl", hash = "sha256:bdc73adb6376765fa8955ba936ed297277c814395eac82e862c621ff3b354602", size = 128548, upload-time = "2026-11-19T14:10:48.224Z" },
+]
+
+[[package]]
+name = "make-space"
+version = "0.1.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/e9/5a/2d59acfbfd7eb1d8e09b224da55956cf9ec1f8f58e7408eaf5b9cf011d1f/make_space-0.1.0.tar.gz", hash = "sha256:5c06af811fbd87bade2cc92ab432cfe9947668103f5cd15d966c2a019bb1ecda", size = 73298, upload-time = "2026-12-28T04:27:08.213Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/5a/e3/51016f065d8aabe8b27ac0f14baa86f1b74a059038ac0ae8651614e84d65/make_space-0.1.0-py3-none-macosx_10_12_x86_64.whl", hash = "sha256:15872b034bd189c110e8002635cf90645c251ac1f747274ef83b026c19454397", size = 1376877, upload-time = "2026-12-28T04:27:00.449Z" },
+    { url = "https://files.pythonhosted.org/packages/57/80/41a4e7ff08f9e194a6548239a9b5fd38dde691782a657f1c428da5aaaa8a/make_space-0.1.0-py3-none-macosx_11_0_arm64.whl", hash = "sha256:3db2e7e233ecf9df8fde3704cdc7e62c0ebd11cedc4eb5ffe41f18431e3010d0", size = 1286714, upload-time = "2026-12-28T04:27:02.228Z" },
+    { url = "https://files.pythonhosted.org/packages/19/8d/e8ddf329c3f5d06acc58cacc7911717c04ffdedc1da2b468509f0391b7db/make_space-0.1.0-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:a1c934a3024f76bce053b70768dccc932286293f71ffc0146bbd5904d2a58e44", size = 1327737, upload-time = "2026-12-28T04:27:03.93Z" },
+    { url = "https://files.pythonhosted.org/packages/3c/38/0156867978e6f2fb7cd8ef837228be1eb4348ec04568e827d35b4242f234/make_space-0.1.0-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:be70edf9e9904c51cd06e6a6102178435216f161d7fe25e0fc10099f7ce8876f", size = 1420268, upload-time = "2026-12-28T04:27:05.356Z" },
+    { url = "https://files.pythonhosted.org/packages/5e/1c/143b29f8311df40bbdbe84820b23570ce16f8c9c86685596309b670818df/make_space-0.1.0-py3-none-win_amd64.whl", hash = "sha256:6beb9eca7cb1ae4616401cb9dd0db542718f187c888a1af151548b4d4660a0d1", size = 1405584, upload-time = "2026-12-28T04:27:06.735Z" },
 ]
 
 [[package]]
