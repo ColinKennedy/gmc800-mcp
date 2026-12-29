@@ -321,7 +321,7 @@ dependencies = [
 dev = [
     { name = "lapsed" },
     { name = "mypy" },
-    { name = "privata" },
+    { name = "privatable" },
     { name = "pytest" },
     { name = "ruff" },
     { name = "types-pyserial" },
@@ -337,7 +337,7 @@ requires-dist = [
 dev = [
     { name = "lapsed", specifier = ">=3.4.0" },
     { name = "mypy", specifier = ">=2.5.0" },
-    { name = "privata", specifier = ">=0.11.1" },
+    { name = "privatable", specifier = "~=0.16.1" },
     { name = "pytest" },
     { name = "ruff" },
     { name = "types-pyserial", specifier = ">=3.5.0.20261223" },
@@ -690,12 +690,13 @@ wheels = [
 ]
 
 [[package]]
-name = "privata"
-version = "0.11.1"
+name = "privatable"
+version = "0.16.1"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/30/b0/24af0c618527d2850572fea4420ab389e84be5629c485504a463090a50b1/privata-0.11.1.tar.gz", hash = "sha256:f73cc27335c1faaf989d282bde8191650d55a76b7e929c301089777b710ec62b", size = 133279, upload-time = "2026-12-06T17:16:58.367Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/4b/83/b46b217c4da649c9d8bd3b9d5ee449ef2ca48409b2f2f8d9b285470748b5/privatable-0.16.1.tar.gz", hash = "sha256:c5e8df79ac37ff6e4213cfbe4bc2d67a44832bcc6b424b85fb5a92f8001c328b", size = 75769, upload-time = "2026-12-29T00:37:39.25Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/53/db/736ecc6137a8f9e756354dae65ef649f27d30dfd9a2e9af01226c2809ed4/privata-0.11.1-py3-none-any.whl", hash = "sha256:b59179045b0294fc0e8bf4d6638cb3c4ba43e4856a9eee05decd393c7e689b14", size = 49370, upload-time = "2026-12-06T17:16:56.851Z" },
+    { url = "https://files.pythonhosted.org/packages/72/cf/2c0502a888db896cc73a9b4ec2b40848ca84278bc00e8cf81199973e1ef0/privatable-0.16.1-cp310-abi3-manylinux_2_34_x86_64.whl", hash = "sha256:3c5f20bd4e7b8d95ed0a46152d0e151f532626d93f54310a3dce05ac21bab30b", size = 2286532, upload-time = "2026-12-29T00:37:35.988Z" },
+    { url = "https://files.pythonhosted.org/packages/e0/a5/a4a1df5152a1ed2784b6b56c7cf29abc53b4be0bfc03e1df0254b2933c21/privatable-0.16.1-cp310-abi3-win_amd64.whl", hash = "sha256:d81849b0e7b86ec658deda3ba6413aea2da0987af05aeafc324dfd929124ef36", size = 2192005, upload-time = "2026-12-29T00:37:37.846Z" },
 ]
 
 [[package]]
