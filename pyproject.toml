@@ -11,6 +11,7 @@ dev = [
     "privatable~=0.16.1",
     "pytest",
     "ruff",
+    "tach-signatures>=0.2.0",
     "types-pyserial>=3.5.0.20261223",
 ]
 
